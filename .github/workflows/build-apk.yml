@@ -22,6 +22,16 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # Repo chỉ chứa file zip nên phải giải nén trước khi build
+      - name: Giải nén mã nguồn
+        run: |
+          shopt -s nullglob
+          zips=(AITraLoi*.zip)
+          if [ ${#zips[@]} -gt 0 ]; then
+            zip=$(printf '%s\n' "${zips[@]}" | sort -V | tail -n 1)
+            unzip -q -o "$zip" -d src
+          fi
+
       # Tự tìm thư mục project, dù nằm ở gốc repo hay trong thư mục AITraLoi
       - name: Build
         env:
@@ -33,7 +43,11 @@ jobs:
           fi
           export KEYSTORE_FILE="$RUNNER_TEMP/aitraloi.p12"
           echo "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_FILE"
-          dir=$(dirname "$(find . -name settings.gradle.kts | head -n 1)")
+          settings=$(find . -name settings.gradle.kts | head -n 1)
+          if [ -z "$settings" ]; then
+            echo "::error::Không tìm thấy settings.gradle.kts"; exit 1
+          fi
+          dir=$(dirname "$settings")
           gradle -p "$dir" :app:assembleRelease --no-daemon --stacktrace
 
       - uses: actions/upload-artifact@v7
